@@ -4,8 +4,20 @@ from fastapi.responses import JSONResponse, StreamingResponse
 import asyncio
 import json
 from typing import Dict, Any
+import logging
 
 app = FastAPI()
+
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+# Server state
+server_initialized = False
+current_log_level = "info"
+
+# Supported protocol versions (current: 2025-03-26)
+SUPPORTED_PROTOCOL_VERSIONS = ["2025-03-26"]
 
 # Example tool: say hello
 async def hello_world(name: str):
@@ -31,6 +43,12 @@ TOOLS = [
     }
 ]
 
+def check_server_initialized(method: str) -> bool:
+    """Check if the server is initialized for the given method."""
+    # Some methods are allowed before initialization
+    pre_init_methods = ["initialize", "notifications/initialized", "ping"]
+    return method in pre_init_methods or server_initialized
+
 @app.post("/mcp")
 async def mcp_handler(request: Request):
     data = await request.json()
@@ -38,23 +56,71 @@ async def mcp_handler(request: Request):
     method = data.get("method")
     params = data.get("params", {})
 
+    # Check if server is initialized (except for init methods)
+    if not check_server_initialized(method):
+        return JSONResponse({
+            "jsonrpc": "2.0",
+            "id": request_id,
+            "error": {
+                "code": -32000,
+                "message": "Server not initialized. Please send initialize request first."
+            }
+        })
+
     # Handle JSON-RPC 2.0 requests
     if method == "initialize":
+        # Extract client information
+        client_info = params.get("clientInfo", {})
+        client_capabilities = params.get("capabilities", {})
+        requested_protocol_version = params.get("protocolVersion")
+
+        logger.info(f"Initialize request from {client_info.get('name', 'Unknown')} v{client_info.get('version', 'Unknown')}")
+
+        # Protocol version negotiation
+        if requested_protocol_version not in SUPPORTED_PROTOCOL_VERSIONS:
+            return JSONResponse({
+                "jsonrpc": "2.0",
+                "id": request_id,
+                "error": {
+                    "code": -32602,
+                    "message": "Unsupported protocol version",
+                    "data": {
+                        "supported": SUPPORTED_PROTOCOL_VERSIONS,
+                        "requested": requested_protocol_version
+                    }
+                }
+            })
+
+        # Use the latest supported version (or requested if supported)
+        protocol_version = requested_protocol_version if requested_protocol_version in SUPPORTED_PROTOCOL_VERSIONS else SUPPORTED_PROTOCOL_VERSIONS[0]
+
         return JSONResponse({
             "jsonrpc": "2.0",
             "id": request_id,
             "result": {
-                "protocolVersion": "2024-11-05",
+                "protocolVersion": protocol_version,
                 "capabilities": {
-                    "tools": {},
+                    "tools": {
+                        "listChanged": True
+                    },
                     "logging": {}
                 },
                 "serverInfo": {
                     "name": "MCP HTTP Server",
                     "version": "1.0.0"
-                }
+                },
+                "instructions": "A simple MCP HTTP server example with tools and logging support"
             }
         })
+
+    elif method == "notifications/initialized":
+        # Handle initialized notification
+        global server_initialized
+        server_initialized = True
+        logger.info("Server initialized - ready for normal operations")
+
+        # For notifications, no response is required
+        return JSONResponse({"jsonrpc": "2.0", "result": {}})
 
     elif method == "tools/list":
         return JSONResponse({
@@ -96,7 +162,22 @@ async def mcp_handler(request: Request):
     elif method == "logging/setLevel":
         # Handle logging level setting
         level = params.get("level", "info")
-        # In a real implementation, you would set the logging level here
+
+        # Validate log level against RFC 5424
+        valid_levels = ["debug", "info", "notice", "warning", "error", "critical", "alert", "emergency"]
+        if level not in valid_levels:
+            return JSONResponse({
+                "jsonrpc": "2.0",
+                "id": request_id,
+                "error": {
+                    "code": -32602,
+                    "message": f"Invalid log level: {level}. Valid levels: {', '.join(valid_levels)}"
+                }
+            })
+
+        current_log_level = level
+        logger.info(f"Log level set to: {level}")
+
         return JSONResponse({
             "jsonrpc": "2.0",
             "id": request_id,
