@@ -1,6 +1,6 @@
-# MCP HTTP Server
+# MCP HTTP Server with Streamable HTTP Protocol
 
-Simple MCP server with FastAPI and HTTP transport for AI assistants.
+Simple MCP server implementing the **MCP Streamable HTTP Protocol** (2025-03-26) with FastAPI. Provides JSON-RPC 2.0 endpoints for AI assistants to discover and call tools over HTTP transport.
 
 ## Quick Start
 
@@ -35,10 +35,32 @@ curl -H "Content-Type: application/json" -d '{"jsonrpc":"2.0","id":2,"method":"t
 curl http://localhost:8000/health
 ```
 
+## Features
+
+- **MCP Streamable HTTP Protocol** (2025-03-26) compliant
+- **JSON-RPC 2.0** communication over HTTP
+- **Tool Discovery** with pagination support
+- **Tool Execution** with proper error handling
+- **Lifecycle Management** (initialize → operate → shutdown)
+- **Logging Support** with RFC 5424 log levels
+- **Health Monitoring** endpoint
+
 ## API
 
-- `POST /mcp` - JSON-RPC 2.0 endpoint (tools/list, tools/call, initialize, logging/setLevel)
-- `GET /health` - Health check
+- `POST /mcp` - JSON-RPC 2.0 endpoint
+  - `initialize` - Protocol negotiation and capability exchange
+  - `tools/list` - Tool discovery with pagination
+  - `tools/call` - Tool execution with error handling
+  - `logging/setLevel` - Configure log verbosity
+- `GET /health` - Health check endpoint
+
+## MCP Protocol Compliance
+
+✅ **Lifecycle Management** - Proper initialization sequence and state management
+✅ **Tools Specification** - Tool discovery, execution, and error handling
+✅ **Logging Specification** - RFC 5424 log levels and structured messages
+✅ **Error Handling** - Protocol vs execution error distinction
+✅ **JSON-RPC 2.0** - Standard request/response format
 
 ## Dependencies
 
