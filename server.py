@@ -122,12 +122,27 @@ async def mcp_handler(request: Request):
         # For notifications, no response is required
         return JSONResponse({"jsonrpc": "2.0", "result": {}})
 
+    elif method == "notifications/tools/list_changed":
+        # Handle tools list changed notification
+        # This is a notification from client, but our server doesn't send these yet
+        logger.info("Received tools/list_changed notification")
+        return JSONResponse({"jsonrpc": "2.0", "result": {}})
+
     elif method == "tools/list":
+        # Support pagination with cursor
+        cursor = params.get("cursor")
+
+        # For this simple example, we'll ignore pagination but accept the parameter
+        # In a real implementation, you would use cursor to paginate through tools
+        if cursor is not None:
+            logger.info(f"Tools list request with cursor: {cursor}")
+
         return JSONResponse({
             "jsonrpc": "2.0",
             "id": request_id,
             "result": {
-                "tools": TOOLS
+                "tools": TOOLS,
+                "nextCursor": None  # No more tools in this simple example
             }
         })
 
@@ -137,6 +152,24 @@ async def mcp_handler(request: Request):
 
         if tool_name == "hello":
             name = arguments.get("name", "World")
+
+            # Validate input
+            if not isinstance(name, str) or not name.strip():
+                return JSONResponse({
+                    "jsonrpc": "2.0",
+                    "id": request_id,
+                    "result": {
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": "Error: 'name' parameter must be a non-empty string"
+                            }
+                        ],
+                        "isError": True
+                    }
+                })
+
+            # Tool execution successful
             return JSONResponse({
                 "jsonrpc": "2.0",
                 "id": request_id,
@@ -146,7 +179,8 @@ async def mcp_handler(request: Request):
                             "type": "text",
                             "text": f"Hello, {name}!"
                         }
-                    ]
+                    ],
+                    "isError": False
                 }
             })
         else:
@@ -154,8 +188,8 @@ async def mcp_handler(request: Request):
                 "jsonrpc": "2.0",
                 "id": request_id,
                 "error": {
-                    "code": -32601,
-                    "message": f"Method not found: {tool_name}"
+                    "code": -32602,
+                    "message": f"Unknown tool: {tool_name}"
                 }
             })
 

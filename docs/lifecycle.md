@@ -46,7 +46,7 @@ The client **MUST** initiate this phase by sending an `initialize` request conta
 * Client capabilities
 * Client implementation information
 
-```json  theme={null}
+```json
 {
   "jsonrpc": "2.0",
   "id": 1,
@@ -75,7 +75,7 @@ batches.
 
 The server **MUST** respond with its own capabilities and information:
 
-```json  theme={null}
+```json
 {
   "jsonrpc": "2.0",
   "id": 1,
@@ -106,7 +106,7 @@ The server **MUST** respond with its own capabilities and information:
 After successful initialization, the client **MUST** send an `initialized` notification
 to indicate it is ready to begin normal operations:
 
-```json  theme={null}
+```json
 {
   "jsonrpc": "2.0",
   "method": "notifications/initialized"
@@ -219,7 +219,7 @@ Implementations **SHOULD** be prepared to handle these error cases:
 
 Example initialization error:
 
-```json  theme={null}
+```json
 {
   "jsonrpc": "2.0",
   "id": 1,
